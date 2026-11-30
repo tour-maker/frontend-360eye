@@ -193,58 +193,49 @@ const pinLayer = (g) => {
   return LayerClass;
 };
 
-// Heat map: one canvas, drawn again only when the zoom changes or the map is panned past the drawn area.
-// Soft dots per tour are summed into an alpha map, then coloured green -> yellow -> red.
-let HeatClass = null;
-const PAL = (() => {
-  if (typeof document === "undefined") return null;
-  const c = document.createElement("canvas"); c.width = 256; c.height = 1;
-  const x = c.getContext("2d"), gr = x.createLinearGradient(0, 0, 256, 0);
-  [[0, "rgba(134,186,58,0)"], [0.25, "#86BA3A"], [0.55, "#f2d43a"], [0.8, "#f28c28"], [1, "#e8352b"]].forEach(([o, col]) => gr.addColorStop(o, col));
-  x.fillStyle = gr; x.fillRect(0, 0, 256, 1);
-  return x.getImageData(0, 0, 256, 1).data;
-})();
-const heatLayer = (g) => {
-  if (HeatClass) return HeatClass;
-  HeatClass = class extends g.OverlayView {
-    constructor(pins) { super(); this.pins = pins; this.z = null; this.at = null; }
-    onAdd() {
-      this.cv = document.createElement("canvas");
-      this.cv.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;opacity:.85;transition:opacity .3s";
-      this.getPanes().overlayLayer.appendChild(this.cv);
-    }
-    draw() {
-      const pr = this.getProjection(), m = this.getMap();
-      if (!pr || !m || !this.cv) return;
-      const el = m.getDiv(), W = el.clientWidth, H = el.clientHeight, PAD = Math.round(Math.max(W, H) * 0.5);
-      const c = m.getCenter(), dc = pr.fromLatLngToDivPixel(c), cc = pr.fromLatLngToContainerPixel(c);
-      const ox = dc.x - cc.x, oy = dc.y - cc.y, z = m.getZoom();
-      // still covered by the last drawing? then the canvas just moves with the map
-      if (this.z === z && this.at && ox >= this.at.x && oy >= this.at.y && ox + W <= this.at.x + this.at.w && oy + H <= this.at.y + this.at.h) return;
-      const x0 = Math.round(ox - PAD), y0 = Math.round(oy - PAD), w = W + PAD * 2, h = H + PAD * 2;
-      this.z = z; this.at = { x: x0, y: y0, w, h };
-      const cv = this.cv; cv.width = w; cv.height = h; cv.style.transform = `translate(${x0}px,${y0}px)`;
-      const ctx = cv.getContext("2d"), r = Math.max(18, Math.min(70, 8 * Math.pow(1.32, z - 6)));
-      ctx.clearRect(0, 0, w, h);
-      for (const p of this.pins) {
-        const pt = pr.fromLatLngToDivPixel(new g.LatLng(p.lat, p.lng)), x = pt.x - x0, y = pt.y - y0;
-        if (x < -r || y < -r || x > w + r || y > h + r) continue;
-        const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
-        gr.addColorStop(0, "rgba(0,0,0,.42)"); gr.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2);
-      }
-      if (!PAL) return;
-      const img = ctx.getImageData(0, 0, w, h), d = img.data;
-      for (let i = 3; i < d.length; i += 4) {
-        const a = d[i]; if (!a) continue;
-        const j = a * 4; d[i - 3] = PAL[j]; d[i - 2] = PAL[j + 1]; d[i - 1] = PAL[j + 2]; d[i] = Math.min(255, PAL[j + 3] * 1.1);
-      }
-      ctx.putImageData(img, 0, 0);
-    }
-    onRemove() { if (this.cv) this.cv.remove(); this.cv = null; }
-  };
-  return HeatClass;
+// Heat map: deck.gl HeatmapLayer on the Google map (Google's own HeatmapLayer was switched off in May 2026;
+// deck.gl is the replacement Google recommends). Loaded only the first time someone presses Heat.
+let deckReq = null;
+const loadDeck = () => {
+  if (window.deck && window.deck.GoogleMapsOverlay) return Promise.resolve(window.deck);
+  if (!deckReq) {
+    deckReq = new Promise((res, rej) => {
+      const el = document.createElement("script");
+      el.src = "https://cdn.jsdelivr.net/npm/deck.gl@9.1.14/dist.min.js";
+      el.async = true;
+      el.onload = () => (window.deck && window.deck.GoogleMapsOverlay ? res(window.deck) : rej(new Error("deck.gl did not load")));
+      el.onerror = () => { deckReq = null; rej(new Error("deck.gl did not load")); };
+      document.head.appendChild(el);
+    });
+  }
+  return deckReq;
 };
+// the classic Google Maps heat map colours: green -> lime -> yellow -> orange -> red (Google's default gradient)
+// Google Maps' own heat map look: its default green -> yellow -> red gradient, 60-70% opacity, a fixed blur
+// radius in screen pixels, and the scale re-fitted to what is on screen at every zoom (busiest spot = red)
+const HEAT_COLORS = [[102, 255, 0], [147, 255, 0], [193, 255, 0], [238, 255, 0], [244, 227, 0], [249, 198, 0], [255, 170, 0], [255, 113, 0], [255, 57, 0], [255, 0, 0]];
+// The heat is tied to the ground, not the screen: each tour spreads ~50 km (at least 60 px), so zooming in enlarges the same
+// hot areas instead of drawing a new blob around every pin. Past city level (zoom 10+) the pins say it all,
+// so the heat fades out there.
+const HEAT_KM = 50, HEAT_MAX_ZOOM = 10;
+const heatRadiusPx = (zoom, lat) => {
+  const mPerPx = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
+  return Math.max(60, Math.min(300, (HEAT_KM * 1000) / mPerPx)); // never smaller than the pins it sits under
+};
+const heatLayerFor = (deck, pins, zoom, lat) => new deck.HeatmapLayer({
+  id: "tour-heat",
+  data: pins,
+  getPosition: (p) => [p.lng, p.lat],
+  getWeight: 1,
+  radiusPixels: heatRadiusPx(zoom, lat),
+  intensity: 1,
+  threshold: 0.03,
+  opacity: zoom >= HEAT_MAX_ZOOM ? 0 : zoom >= HEAT_MAX_ZOOM - 1 ? 0.4 : 0.75,
+  visible: zoom < HEAT_MAX_ZOOM,
+  colorRange: HEAT_COLORS,
+  aggregation: "SUM",
+  updateTriggers: { getPosition: pins.length },
+});
 
 // same look as the Showcase360 gallery filter buttons, with a dropdown list
 function FilterButton({ icon, label, value, options, onChange, open, setOpen, mobile }) {
@@ -299,8 +290,8 @@ export default function TourMap() {
   const [f, setF] = useState({ q: "", type: "", status: "", area: "", unit: "", tags: {} });
   const [openDd, setOpenDd] = useState(null);
   const [sat, setSat] = useState(true);
-  const [heat, setHeat] = useState(false);
-  const heatRef = useRef(false);
+  const [heat, setHeat] = useState(true); // heat map on by default, under the pins
+  const heatRef = useRef(true);
   const heatO = useRef(null);
   const [ready, setReady] = useState(0);
   const [sheet, setSheet] = useState(null);
@@ -444,6 +435,21 @@ export default function TourMap() {
 
   // group pins that would sit on top of each other at the current zoom
   const sizePins = () => { if (map.current && mapEl.current) mapEl.current.style.setProperty("--pz", `${pinSize(map.current.getZoom() || 0)}px`); };
+  // heat map sits UNDER the pins (both show together); the Heat button only switches the heat layer on/off
+  const syncHeat = () => {
+    if (!map.current) return;
+    if (!heatRef.current) {
+      if (heatO.current) { heatO.current.setMap(null); heatO.current.finalize && heatO.current.finalize(); heatO.current = null; }
+      return;
+    }
+    const pins = shownRef.current;
+    loadDeck().then((deck) => {
+      if (!heatRef.current || !map.current) return;
+      if (!heatO.current) { heatO.current = new deck.GoogleMapsOverlay({ layers: [] }); heatO.current.setMap(map.current); }
+      const z = map.current.getZoom() || 5, c = map.current.getCenter();
+      heatO.current.setProps({ layers: [heatLayerFor(deck, pins, z, c ? c.lat() : 22)] });
+    }).catch(() => { heatRef.current = false; setHeat(false); });
+  };
   const redraw = () => {
     const g = window.google && window.google.maps;
     const pr = helper.current && helper.current.getProjection();
@@ -451,13 +457,7 @@ export default function TourMap() {
     if (!pinsOnRef.current) return;
     overlays.current.forEach((o) => o.setMap(null));
     overlays.current = [];
-    if (heatO.current) { heatO.current.setMap(null); heatO.current = null; }
-    if (heatRef.current) {
-      const H = heatLayer(g);
-      heatO.current = new H(shownRef.current);
-      heatO.current.setMap(map.current);
-      return;
-    }
+    syncHeat();
     sizePins();
     const Layer = pinLayer(g);
     const o = new Layer(shownRef.current, touch.current, (p) => setSheet(p));
@@ -476,10 +476,11 @@ export default function TourMap() {
           center: { lat: 22.6, lng: 80.5 }, zoom: 5, isFractionalZoomEnabled: true, maxZoom: 20, mapTypeId: "hybrid", styles: STYLES,
           disableDefaultUI: true, gestureHandling: "greedy", clickableIcons: false, backgroundColor: "#111",
         });
-        class Helper extends g.OverlayView { onAdd() {} draw() { if (!overlays.current.length && !heatO.current && shownRef.current.length) redraw(); } onRemove() {} }
+        class Helper extends g.OverlayView { onAdd() {} draw() { if (!overlays.current.length && shownRef.current.length) redraw(); } onRemove() {} }
         helper.current = new Helper();
         helper.current.setMap(map.current);
         map.current.addListener("zoom_changed", sizePins);
+        map.current.addListener("idle", () => { if (heatRef.current && heatO.current) syncHeat(); }); // heat radius follows the ground
         map.current.addListener("click", () => { document.querySelectorAll(".tmp.open,.tmp.sel").forEach((x) => x.classList.remove("open", "sel")); setSheet(null); });
       }
       setError("");
@@ -504,7 +505,7 @@ export default function TourMap() {
   useEffect(() => { if (pinsOn) redraw(); }, [pinsOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (map.current) map.current.setMapTypeId(sat ? "hybrid" : "roadmap"); }, [sat]);
-  useEffect(() => { heatRef.current = heat; setSheet(null); redraw(); }, [heat]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { heatRef.current = heat; if (pinsOnRef.current) syncHeat(); }, [heat]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const buttons = (mobile) => (
     <>
@@ -598,8 +599,8 @@ export default function TourMap() {
             <button key={t} type="button" onClick={fn} aria-label={t} title={t}
               className={`${t === "Show all" ? "grid" : "hidden sm:grid"} h-10 w-10 place-items-center rounded-xl border border-white/15 bg-black/80 text-white backdrop-blur hover:border-white`}>{ic}</button>
           ))}
-          <button type="button" onClick={() => setHeat((v) => !v)} title={heat ? "Show pins" : "Heat map"} aria-pressed={heat}
-            className={`h-10 rounded-xl border px-2 text-[11px] font-semibold backdrop-blur hover:border-white ${heat ? "border-[#86BA3A] bg-[#86BA3A] text-black" : "border-white/15 bg-black/80 text-white"}`}>{heat ? "Pins" : "Heat"}</button>
+          <button type="button" onClick={() => setHeat((v) => !v)} title={heat ? "Turn heat map off" : "Turn heat map on"} aria-pressed={heat}
+            className={`h-10 rounded-xl border px-2 text-[11px] font-semibold leading-tight backdrop-blur hover:border-white ${heat ? "border-[#86BA3A] bg-[#86BA3A] text-black" : "border-white/15 bg-black/80 text-white"}`}>Heat<br />{heat ? "ON" : "OFF"}</button>
           <button type="button" onClick={() => setSat((v) => !v)} title={sat ? "Map view" : "Satellite view"}
             className="h-10 rounded-xl border border-white/15 bg-black/80 px-2 text-[11px] font-semibold text-white backdrop-blur hover:border-white">{sat ? "Map" : "Satellite"}</button>
         </div>
