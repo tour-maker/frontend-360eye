@@ -193,7 +193,7 @@ const pinLayer = (g) => {
   return LayerClass;
 };
 
-// Heat map: deck.gl HeatmapLayer on the Google map (Google's own HeatmapLayer was switched off in May 2026;
+// Heat map: deck.gl (Google's own HeatmapLayer was switched off in May 2026;
 // deck.gl is the replacement Google recommends). Loaded only the first time someone presses Heat.
 let deckReq = null;
 const loadDeck = () => {
@@ -212,64 +212,61 @@ const loadDeck = () => {
 };
 // Warm heat (soft yellow > orange > deep red).
 const HEAT_COLORS = [[255,224,130],[255,202,95],[254,178,76],[253,141,60],[247,104,40],[236,72,32],[215,48,31],[179,0,0]];
-// The heat is painted ON THE GROUND: every tour spreads 250 km, so zooming only enlarges the same hot areas - they do not
-// shrink, move or change colour. Colours use one fixed scale for the whole map (not re-fitted to what is on screen),
-// so a place keeps its colour at every zoom. Close in (zoom 8-9) the heat fades out and the pins take over.
-const HEAT_KM = 250, HEAT_FADE_ZOOM = 8, HEAT_MAX_ZOOM = 9, HEAT_MIN_PX = 30;
-const KDE0 = 1 / (1.77245385 * 0.166666); // deck.gl's kernel value at a pin's centre
-const heatRadiusPx = (zoom, lat) => {
-  const mPerPx = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
-  return Math.max(HEAT_MIN_PX, (HEAT_KM * 1000) / mPerPx); // only far out (whole India) is it kept a little bigger, to stay visible
+// Area-wise heat painted ON THE GROUND: tours within ~2.5 km are one area (Vesu, Adajan, Katargam...), and each area gets one
+// soft glow sized in metres - so it stays fixed to that place at every zoom (it only grows as you zoom in) and never has
+// to be recalculated, which keeps zooming smooth. Busier areas are bigger and redder (one fixed scale for the whole map).
+// Far out (whole India) a glow is kept at least 70 px so it can still be seen.
+const AREA_KM = 2.5;
+const kmBetween = (a, b) => Math.hypot((a.lng - b.lng) * 111.32 * Math.cos((a.lat * Math.PI) / 180), (a.lat - b.lat) * 110.57);
+const areaCache = new WeakMap();
+const heatAreas = (pins) => {
+  if (areaCache.has(pins)) return areaCache.get(pins);
+  const pts = pins.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+  // start areas from the busiest spots so the centres land in the middle of each locality
+  const near = pts.map((p) => pts.reduce((n, q) => n + (kmBetween(p, q) < AREA_KM ? 1 : 0), 0));
+  const order = pts.map((_, i) => i).sort((x, y) => near[y] - near[x]);
+  const areas = [];
+  for (const i of order) {
+    const p = pts[i];
+    let best = null, bd = AREA_KM;
+    for (const a of areas) { const d = kmBetween(p, a); if (d < bd) { bd = d; best = a; } }
+    if (best) { best.n += 1; best.sl += p.lat; best.sg += p.lng; best.lat = best.sl / best.n; best.lng = best.sg / best.n; }
+    else areas.push({ n: 1, sl: p.lat, sg: p.lng, lat: p.lat, lng: p.lng });
+  }
+  const max = areas.reduce((m, a) => Math.max(m, a.n), 1);
+  const out = areas.map((a) => {
+    const t = max > 1 ? Math.log(1 + a.n) / Math.log(1 + max) : 0.2; // 1 tour = soft yellow, busiest area = deep red
+    const x = t * (HEAT_COLORS.length - 1), i = Math.min(HEAT_COLORS.length - 2, Math.floor(x)), f = x - i;
+    const color = HEAT_COLORS[i].map((c, k) => Math.round(c + (HEAT_COLORS[i + 1][k] - c) * f));
+    return { lat: a.lat, lng: a.lng, n: a.n, color, size: Math.min(12000, 2 * (1800 + 800 * Math.sqrt(a.n))) }; // diameter in metres
+  }).sort((x, y) => x.n - y.n); // busiest drawn last (on top)
+  areaCache.set(pins, out);
+  return out;
 };
-// fixed colour scale from the tours themselves: a lone tour = soft yellow, the busiest areas = deep red
-const domainCache = new WeakMap();
-const heatDomain = (pins) => {
-  if (domainCache.has(pins)) return domainCache.get(pins);
-  const ds = pins.map((a) => {
-    let s = 0;
-    for (const b of pins) {
-      const dx = (a.lng - b.lng) * 111.32 * Math.cos((a.lat * Math.PI) / 180), dy = (a.lat - b.lat) * 110.57;
-      const u = Math.hypot(dx, dy) / HEAT_KM;
-      if (u < 1) s += Math.exp((-u * u) / 0.05555);
-    }
-    return s;
-  }).sort((x, y) => x - y);
-  const p90 = ds.length ? ds[Math.floor((ds.length - 1) * 0.9)] : 1;
-  const d = [KDE0 * 0.12, KDE0 * Math.min(25, Math.max(4, p90 * 0.15))];
-  domainCache.set(pins, d);
-  return d;
+let blobUrl = null;
+const heatBlob = () => { // one soft round glow (white; tinted per area), made once
+  if (blobUrl) return blobUrl;
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d"), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  [[0, 1], [0.2, 0.84], [0.4, 0.5], [0.6, 0.2], [0.8, 0.05], [1, 0]].forEach(([o, a]) => gr.addColorStop(o, `rgba(255,255,255,${a})`));
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return (blobUrl = c.toDataURL());
 };
-// deck.gl's HeatmapLayer re-fits its colour scale to the screen (or rescales a given one by zoom); this keeps it fixed
-let HeatLayer = null;
-const heatClass = (deck) => {
-  if (HeatLayer) return HeatLayer;
-  HeatLayer = class extends deck.HeatmapLayer {
-    _updateWeightmap() {
-      super._updateWeightmap();
-      const d = this.props.fixedDomain;
-      if (d) this.state.colorDomain = d.map((x) => x * (this.state.weightsScale || 1));
-    }
-  };
-  HeatLayer.layerName = "TourHeatLayer";
-  return HeatLayer;
-};
-const heatLayerFor = (deck, pins, zoom, lat) => {
-  const Cls = heatClass(deck);
-  return new Cls({
-    id: "tour-heat",
-    data: pins,
-    getPosition: (p) => [p.lng, p.lat],
-    getWeight: 1,
-    radiusPixels: heatRadiusPx(zoom, lat),
-    fixedDomain: heatDomain(pins),
-    intensity: 1,
-    opacity: zoom >= HEAT_MAX_ZOOM ? 0 : zoom > HEAT_FADE_ZOOM ? 0.75 * (HEAT_MAX_ZOOM - zoom) : 0.75,
-    visible: zoom < HEAT_MAX_ZOOM,
-    colorRange: HEAT_COLORS,
-    aggregation: "SUM",
-    updateTriggers: { getPosition: pins.length },
-  });
-};
+const heatLayerFor = (deck, pins) => new deck.IconLayer({
+  id: "tour-heat",
+  data: heatAreas(pins),
+  getPosition: (a) => [a.lng, a.lat],
+  getIcon: () => ({ id: "heat-blob", url: heatBlob(), width: 128, height: 128, anchorY: 64, mask: true }),
+  getColor: (a) => [...a.color, 200],
+  getSize: (a) => a.size,
+  sizeUnits: "meters",
+  sizeMinPixels: 70,
+  billboard: false,
+  opacity: 0.8,
+  pickable: false,
+  parameters: { depthTest: false },
+  updateTriggers: { getPosition: pins.length },
+});
 
 // same look as the Showcase360 gallery filter buttons, with a dropdown list
 function FilterButton({ icon, label, value, options, onChange, open, setOpen, mobile }) {
@@ -480,8 +477,7 @@ export default function TourMap() {
     loadDeck().then((deck) => {
       if (!heatRef.current || !map.current) return;
       if (!heatO.current) { heatO.current = new deck.GoogleMapsOverlay({ layers: [] }); heatO.current.setMap(map.current); }
-      const z = map.current.getZoom() || 5, c = map.current.getCenter();
-      heatO.current.setProps({ layers: [heatLayerFor(deck, pins, z, c ? c.lat() : 22)] });
+      heatO.current.setProps({ layers: [heatLayerFor(deck, pins)] });
     }).catch(() => { heatRef.current = false; setHeat(false); });
   };
   const redraw = () => {
@@ -514,12 +510,6 @@ export default function TourMap() {
         helper.current = new Helper();
         helper.current.setMap(map.current);
         map.current.addListener("zoom_changed", sizePins);
-        map.current.addListener("idle", () => { if (heatRef.current && heatO.current) syncHeat(); }); // heat radius follows the ground
-        let heatRaf = 0, heatZ = -1;
-        map.current.addListener("zoom_changed", () => { // during the zoom too, every frame
-          if (heatRaf) return;
-          heatRaf = requestAnimationFrame(() => { heatRaf = 0; const z = map.current && map.current.getZoom(); if (heatRef.current && heatO.current && z !== heatZ) { heatZ = z; syncHeat(); } });
-        });
         map.current.addListener("click", () => { document.querySelectorAll(".tmp.open,.tmp.sel").forEach((x) => x.classList.remove("open", "sel")); setSheet(null); });
       }
       setError("");
