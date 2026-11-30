@@ -49,3 +49,9 @@
     height: calc(100svh - 9.2svh); /* Use svh for better mobile support */
   }
 }
+
+/* phones: long sections scroll freely (no forced snapping inside the About text) */
+@media (max-width: 767px) {
+  .aboutus-scroll-container { scroll-snap-type: y proximity; }
+  .aboutus-section:first-child { height: auto !important; min-height: calc(100svh - 9.2svh); }
+}

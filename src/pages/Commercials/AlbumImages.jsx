@@ -149,6 +149,7 @@ export const AlbumImages = () => {
           albumName: response.albumName,
           totalImages: response.totalImages
         });
+        window.dispatchEvent(new CustomEvent("mobile-title", { detail: { path: window.location.pathname, title: response.albumName } }));
         
         
 
@@ -380,7 +381,7 @@ export const AlbumImages = () => {
   // Main render
   return (
     <div className="w-full h-[calc(100svh-9.2svh)] bg-black text-white py-6 overflow-y-auto">
-      <h1 className="text-2xl font-medium text-center mb-6 mx-auto">
+      <h1 data-mtitle={albumData.albumName} className="text-2xl font-medium text-center mb-6 mx-auto">
         {albumData.albumName}
       </h1>
 

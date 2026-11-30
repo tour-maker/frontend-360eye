@@ -1,9 +1,12 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { FaBars, FaTimes, FaFolderOpen, FaFolder, FaChevronRight, FaHome, FaEye, FaInfoCircle, FaEnvelope, FaBriefcase } from "react-icons/fa";
-import { HiOutlinePhotograph, HiOutlineCube, HiOutlineFilm } from "react-icons/hi";
+import { FaBars, FaTimes, FaFolderOpen, FaFolder, FaChevronRight, FaHome, FaEye, FaInfoCircle, FaEnvelope, FaBriefcase, FaUserLock } from "react-icons/fa";
+import { HiOutlinePhotograph, HiOutlineCube, HiOutlineFilm, HiOutlineLocationMarker } from "react-icons/hi";
 import { motion, AnimatePresence } from "framer-motion";
 import "./header-shadow.css";
+import TryMapsButton from "../TryMaps/TryMapsButton";
+import useSectionTitle from "./useSectionTitle";
+// partners: shown as a section on Home / About (no menu item)
 
 function Header({ css }) {
   const [showMenu, setShowMenu] = useState(false);
@@ -32,6 +35,7 @@ function Header({ css }) {
 
   const toggleMenu = () => {
     setShowMenu(!showMenu);
+    if (!showMenu) setShowGalleryDropdown(true); // phone menu opens with Gallery expanded
     // We'll preserve the gallery dropdown state during orientation changes
     // No automatic opening/closing based on device orientation
   };
@@ -54,12 +58,39 @@ function Header({ css }) {
   const isGalleryShowcase360 = location.pathname === "/gallery-showcase360";
   const isCommercialPhotography = location.pathname.includes("3darchvizrendering");
   const isCommercialFilms = location.pathname.includes("commercialflims");
+  // a page can name itself for the phone header: window.dispatchEvent(new CustomEvent("mobile-title", { detail: { path, title } }))
+  const [pageTitle, setPageTitle] = useState({ path: "", title: "" });
+  useEffect(() => {
+    const on = (e) => e.detail && setPageTitle({ path: e.detail.path, title: String(e.detail.title || "") });
+    window.addEventListener("mobile-title", on);
+    return () => window.removeEventListener("mobile-title", on);
+  }, []);
+  // menu open: lift the whole header (and its wrapper) above every page button
+  useEffect(() => {
+    if (!document.getElementById("menu-open-css")) { const st = document.createElement("style"); st.id = "menu-open-css"; st.textContent = "html.menu-open .hdr-wrap{z-index:2000!important}"; document.head.appendChild(st); }
+    document.documentElement.classList.toggle("menu-open", showMenu);
+    return () => document.documentElement.classList.remove("menu-open");
+  }, [showMenu]);
+  const secTitle = useSectionTitle(location.pathname); // heading of the section on screen (phones)
+  // page name shown in the middle of the phone header
+  const mobileTitle = (() => {
+    if (secTitle) return secTitle;
+    if (pageTitle.path === location.pathname && pageTitle.title) return pageTitle.title;
+    const p = location.pathname.replace(/\/+$/, "") || "/";
+    const t = [["/", "Home"], ["/showcase360", "Showcase360"], ["/gallery-showcase360", "Showcase360 Gallery"], ["/3darchvizrendering", "3D ArchViz"],
+      ["/commercialflims", "Video Production"], ["/gallery-streetview", "Street View"], ["/tour-map", "360 Map"], ["/board", "Team Board"], ["/login", "Team Board"], ["/aboutus", "About Us"],
+      ["/contactus", "Contact Us"], ["/careers", "Careers"], ["/blog", "Blog"], ["/our-partners", "Our Partners"]];
+    const hit = t.find(([k]) => (k === "/" ? p === "/" : p === k || p.startsWith(k + "/")));
+    return hit ? hit[1] : "";
+  })();
+  const isStreetView = location.pathname.includes("gallery-streetview");
 
   const getCurrentPageName = () => {
   
     if (isGalleryShowcase360) return "GALLERY: SHOWCASE360";
     if (isCommercialPhotography) return "3D ARCHVIZ";
     if (isCommercialFilms) return "VIDEO PRODUCTION";
+    if (isStreetView) return "GOOGLE STREET VIEW";
     return "GALLERY";
   };
 
@@ -96,7 +127,7 @@ function Header({ css }) {
 
   return (
     <div 
-      className={`fixed w-full z-50 ${
+      className={`fixed w-full ${showMenu ? "z-[1000]" : "z-50"} ${
         location.pathname === "/" || (location.pathname.includes("showcase360") && isMobileView)
           ? "bg-transparent" 
           : "bg-black"
@@ -110,7 +141,7 @@ function Header({ css }) {
       <div className="w-full h-full flex justify-between items-center relative">
         {/* Minimal Menu Button - Only visible when menu is closed */}
         {!showMenu && (
-          <div className="z-50 pl-4 pt-4 md:hidden">
+          <div className="z-50 pl-4 md:hidden">
             <motion.button 
               onClick={toggleMenu} 
               className="text-white p-2"
@@ -119,6 +150,13 @@ function Header({ css }) {
             >
               <FaBars size={20} />
             </motion.button>
+          </div>
+        )}
+
+        {/* phone: current page name, centred on the menu-button line */}
+        {!showMenu && mobileTitle && (
+          <div className="md:hidden pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
+            <span className="max-w-[62vw] truncate text-base font-normal uppercase tracking-wide text-[#87BA3A]">{mobileTitle}</span>
           </div>
         )}
 
@@ -133,7 +171,7 @@ function Header({ css }) {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             >
-              <div className="absolute inset-0 bg-black/90" />
+              <div className="absolute inset-0 bg-black" /> {/* solid: page buttons must not show through */}
               
               <div className="h-full flex flex-col relative">
                 {/* Minimal Header */}
@@ -315,6 +353,18 @@ function Header({ css }) {
                                   </Link>
                                 </motion.div>
                               </motion.li>
+
+                              {/* Gallery Item: Google Street View */}
+                              <motion.li className="mt-2 mb-1" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 }}>
+                                <motion.div whileHover={{ x: 3 }} transition={{ type: "spring", stiffness: 400, damping: 15 }}>
+                                  <Link to="/gallery-streetview" className={`flex items-center py-1 text-base font-light tracking-wide ${isStreetView ? "text-[#87BA3A]" : "text-white/80 hover:text-white"}`} onClick={closeAll}>
+                                    <motion.div whileHover={{ scale: 1.2 }} transition={{ type: "spring" }}>
+                                      <HiOutlineLocationMarker size={16} className={isStreetView ? "text-[#87BA3A]" : ""} />
+                                    </motion.div>
+                                    <span className="ml-2">Google Street View</span>
+                                  </Link>
+                                </motion.div>
+                              </motion.li>
                             </motion.ul>
                           )}
                         </AnimatePresence>
@@ -397,6 +447,19 @@ function Header({ css }) {
                           </Link>
                         </motion.div>
                       </motion.li>
+
+                      {/* team login (Google sign-in) */}
+                      <motion.li variants={{ hidden: { opacity: 0, x: -20 }, visible: { opacity: 1, x: 0 } }}>
+                        <Link to="/board" onClick={closeAll}
+                          className={`flex items-center py-1 text-lg font-light tracking-wide ${location.pathname.startsWith("/board") ? "text-[#87BA3A]" : "text-white hover:text-[#87BA3A]"}`}>
+                          <FaUserLock size={16} className={location.pathname.startsWith("/board") ? "text-[#87BA3A]" : "text-white"} />
+                          <span className="ml-2">Team Login</span>
+                        </Link>
+                      </motion.li>
+
+                      <motion.li variants={{ hidden: { opacity: 0, x: -20 }, visible: { opacity: 1, x: 0 } }} className="pt-3">
+                        <TryMapsButton onClick={closeAll} />
+                      </motion.li>
                     </motion.ul>
                   </nav>
                 </div>
@@ -450,7 +513,7 @@ function Header({ css }) {
             <div className="relative" ref={dropdownRef}>
             <motion.button
               className={`text-base hover:text-[#87BA3A] transition-colors duration-300 ${
-                isGalleryShowcase360 || isCommercialPhotography || isCommercialFilms 
+                isGalleryShowcase360 || isCommercialPhotography || isCommercialFilms || isStreetView 
                   ? "text-[#87BA3A]" 
                   : ""
               }`}
@@ -577,6 +640,12 @@ function Header({ css }) {
                           Video Production
                         </NavLink>
                       </motion.div>
+
+                      <motion.div variants={{ hidden: { opacity: 0, y: -5 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.4, 0, 0.2, 1] } } }} className="px-5 py-2.5">
+                        <NavLink to="/gallery-streetview" className={({isActive}) => `block hover:text-[#87BA3A] transition-colors duration-300 ${isActive ? "text-[#87BA3A] font-medium" : ""}`} onClick={closeAll}>
+                          Google Street View
+                        </NavLink>
+                      </motion.div>
                     </motion.div>
                   </motion.div>
                 )}
@@ -612,6 +681,14 @@ function Header({ css }) {
             >
               CONTACT US
             </NavLink>
+
+            {/* team login (Google sign-in) */}
+            <NavLink to="/board" onClick={closeAll}
+              className={({isActive}) => `ml-1 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs tracking-wide transition-colors ${isActive ? "border-[#87BA3A] text-[#87BA3A]" : "border-white/30 text-white hover:border-[#87BA3A] hover:text-[#87BA3A]"}`}>
+              <FaUserLock size={11} /> LOGIN
+            </NavLink>
+
+            <TryMapsButton onClick={closeAll} className="ml-2" />
           </div>
         </nav>
       </div>

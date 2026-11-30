@@ -145,7 +145,7 @@ export default function ContactUs({ css }) {
         <div className="w-full">
           {/* Title with consistent spacing */}
           <div className="w-full text-center mb-6">
-            <h2 className="text-xl sm:text-2xl font-bold">Contact Us</h2>
+            <h2 data-mtitle="Contact Us" className="text-xl sm:text-2xl font-bold">Contact Us</h2>
           </div>
           
           <div className="bg-[#111] p-4 sm:p-6 rounded-xl shadow-[0_0_15px_3px_rgba(128,187,15,0.35)]">

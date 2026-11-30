@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchOpenRoles, fetchCareerSettings } from "../../services/careerService";
 import ApplicationModal from "./ApplicationModal";
+import JobDescriptionModal, { hasJd } from "./JobDescriptionModal";
 
 const CARD_TINTS = [
   "linear-gradient(135deg,#1a2e10,#0d1706)",
@@ -157,6 +158,7 @@ const Careers = () => {
   const [settings, setSettings] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [preselectedRoleId, setPreselectedRoleId] = useState(null);
+  const [jdRole, setJdRole] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -204,7 +206,7 @@ const Careers = () => {
             {roles.map((role, i) => (
               <button
                 key={role._id}
-                onClick={() => openApplyModal(role._id)}
+                onClick={() => (hasJd(role) ? setJdRole(role) : openApplyModal(role._id))}
                 className="text-left rounded-lg overflow-hidden relative border border-[#232320] hover:border-[#86BA3A] transition-colors aspect-square flex flex-col items-center justify-center p-2"
                 style={{ background: CARD_TINTS[i % CARD_TINTS.length] }}
               >
@@ -214,6 +216,9 @@ const Careers = () => {
                 <p className="text-[9px] sm:text-[10px] font-semibold leading-tight text-center">
                   {role.title}
                 </p>
+                {hasJd(role) && (
+                  <span className="mt-1 text-[8px] sm:text-[9px] text-[#86BA3A] font-mono uppercase tracking-wider">View JD</span>
+                )}
               </button>
             ))}
           </div>
@@ -228,6 +233,14 @@ const Careers = () => {
           </button>
         </div>
       </div>
+
+      {jdRole && (
+        <JobDescriptionModal
+          role={jdRole}
+          onClose={() => setJdRole(null)}
+          onApply={() => { const id = jdRole._id; setJdRole(null); openApplyModal(id); }}
+        />
+      )}
 
       {showModal && (
         <ApplicationModal

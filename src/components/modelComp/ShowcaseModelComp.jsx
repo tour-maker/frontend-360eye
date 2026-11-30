@@ -32,7 +32,7 @@ const H = window.innerHeight;
       style={{ zIndex: 5, margin: 0 }}
     >
       <div className="w-[90vw] md:w-[60vw] mx-auto mb-4 min-w-[320px] flex flex-col items-center justify-center gap-3">
-        <h1 className="text-center text-[clamp(20px,1.5vw,1.5vw)] min-h-[35px] text-white text-center font-montserrat font-extralight tracking-normal">
+        <h1 data-mtitle={title} className="text-center text-[clamp(20px,1.5vw,1.5vw)] min-h-[35px] text-white text-center font-montserrat font-extralight tracking-normal">
           {title}
         </h1>
         <p className="text-[1rem] m-auto text-[#868686] font-light font-montserrat text-center max-w-[90%]">{description}</p>

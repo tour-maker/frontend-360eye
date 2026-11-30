@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import VideoPlayer from "../../components/videoPlayer/VideoPlayer";
 import ModelComp from "../../components/modelComp/ModelComp";
 import Clients from "../../components/Clients/Clients";
+import Partners, { usePartnersExist } from "../../components/Partners/Partners";
 import MapContactUs from "../../components/contactUs/MapComponent";
 import "./Home.css";
 import play from "../../assets/playbutton.svg";
@@ -31,12 +32,14 @@ function Home() {
   }, []);
 
   // Sections configuration
+  const hasPartners = usePartnersExist();
   const sections = [
     { id: "video", name: "video" },
     { id: "showcase", name: "showcase" },
     { id: "films", name: "films" },
     { id: "photography", name: "photography" },
     { id: "clients", name: "clients" },
+    ...(hasPartners ? [{ id: "partners", name: "partners" }] : []), // only when there are partners
     { id: "contact", name: "contact" }
   ];
 
@@ -189,7 +192,7 @@ function Home() {
           {/* 1. TOP - Title Section */}
           <div className="py-6">
             <div className="w-[60vw] mx-auto min-w-[320px] max-w-4xl grid place-items-center text-white">
-              <h1 className="text-center text-xl sm:text-2xl font-bold">
+              <h1 data-mtitle="Showcase 360" className="text-center text-xl sm:text-2xl font-bold">
                 Showcase 360
               </h1>
             </div>
@@ -267,13 +270,23 @@ function Home() {
           ref={(ref) => setSectionRef(ref, 4)}
           className="snap-start flex h-[calc(100svh-9.2svh)] pt-2 overflow-hidden"
         >
-          <Clients css="w-full h-full pb-10 sm:pb-8 md:pb-6" />
+          <Clients css="w-full h-full pb-10 sm:pb-8 md:pb-6" hidePartners />
         </section>
+
+        {/* Our Partners Section (only when there are partners) */}
+        {hasPartners && (
+        <section
+          ref={(ref) => setSectionRef(ref, 5)}
+          className="snap-start flex h-[calc(100svh-9.2svh)] pt-2 overflow-hidden"
+        >
+          <Partners full />
+        </section>
+        )}
 
 
         {/* Contact Us Section */}
         <section 
-          ref={ref => setSectionRef(ref, 5)}
+          ref={ref => setSectionRef(ref, hasPartners ? 6 : 5)}
           className="snap-start flex flex-col items-center justify-center bg-black h-[calc(100svh-9.2svh)] overflow-y-auto px-3 sm:px-4 pt-2 sm:pt-2"
         >
           <MapContactUs css="w-full h-full pb-20 md:pb-12 lg:pb-8" />

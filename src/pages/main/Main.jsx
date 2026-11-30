@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import NewHeader from "../../components/header/header";
+import SeoManager from "../../components/Seo/SeoManager";
 import { FaWhatsapp } from 'react-icons/fa';
 
 function Main() {
@@ -74,7 +75,7 @@ function Main() {
   return (
     <div className="flex flex-col w-screen h-screen overflow-hidden">
       {/* Fixed Header */}
-      <div className="fixed top-0 left-0 w-full z-50">
+      <div className="hdr-wrap fixed top-0 left-0 w-full z-50">
         <NewHeader />
       </div>
       
@@ -85,6 +86,7 @@ function Main() {
         
         {/* Main Content */}
         <div className="flex-1 w-full overflow-y-auto">
+          <SeoManager />
           <Outlet context=" "/>
         </div>
       </div>

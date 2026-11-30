@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import DetailedPresentationButton from "../../components/DetailedPresentation/DetailedPresentationButton";
 import { useOutletContext } from "react-router-dom";
 import { ShowcaseModelComp } from "../../components/modelComp/ShowcaseModelComp";
 import ShowcaseCarousel from "../../components/Carousel/ShowcaseCarousel";
@@ -217,14 +218,15 @@ const Showcase360 = () => {
         </section>
         
         {/* Fixed View Gallery Button */}
-        <div className="fixed bottom-8 left-0 right-0 z-50 flex justify-center">
+        <div className="fixed bottom-8 left-0 right-0 z-50 flex justify-center flex-wrap items-center gap-4 sm:gap-8 px-4">
           <a 
             href="/gallery-showcase360"  
-            className="inline-flex items-center justify-center h-10 px-6 bg-black rounded-lg text-gray-200 hover:text-white transition-colors duration-200 shadow-md buttonShadow"
+            className="min-w-[min(290px,100%)] whitespace-nowrap inline-flex items-center justify-center h-10 px-6 bg-black rounded-lg text-gray-200 hover:text-white transition-colors duration-200 shadow-md buttonShadow"
           >
             <img className="h-[45%] mr-2" src={play} alt="Play Icon" /> 
             View Gallery
           </a>
+          <DetailedPresentationButton className="min-w-[min(290px,100%)] whitespace-nowrap inline-flex items-center justify-center h-10 px-6 bg-black rounded-lg text-gray-200 hover:text-white transition-colors duration-200 shadow-md buttonShadow" />
         </div>
 
         {/* Third Section */}
@@ -235,7 +237,7 @@ const Showcase360 = () => {
           <div className="text-white p-2 sm:p-4 pt-[2vh] sm:pt-[5vh] md:pt-[8vh] w-full">
             {/* Header Section */}
             <div className="w-[90vw] md:w-[60vw] mx-auto mb-2 sm:mb-4 min-w-[280px] flex flex-col items-center justify-center gap-2 sm:gap-3">
-              <h1 className="text-center text-[clamp(18px,5vw,22px)] md:text-[clamp(20px,1.5vw,24px)] min-h-[30px] text-white text-center font-montserrat font-extralight tracking-normal">
+              <h1 data-mtitle="Showcase360 (why?)" className="text-center text-[clamp(18px,5vw,22px)] md:text-[clamp(20px,1.5vw,24px)] min-h-[30px] text-white text-center font-montserrat font-extralight tracking-normal">
                 Showcase360 (why?)
               </h1>
               <p className="text-[clamp(14px,4vw,16px)] md:text-[1rem] m-auto text-[#868686] font-light font-montserrat text-center max-w-[95%] md:max-w-[90%]">

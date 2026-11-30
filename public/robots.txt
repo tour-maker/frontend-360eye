@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /board
+Disallow: /login
+
+Sitemap: https://360eye.in/sitemap.xml

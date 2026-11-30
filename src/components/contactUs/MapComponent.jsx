@@ -82,8 +82,8 @@ export default function MapComponent({ css }) {
 
       {/* Title */}
       <div className="pt-[4svh] sm:pt-[2svh] pb-3 sm:pb-4">
-        <h1 className="text-center text-xl sm:text-2xl font-bold text-white">Contact Us</h1>
-        <div className="w-16 h-1 bg-[#87BA3A] mx-auto mt-1 sm:mt-2 rounded-full"></div>
+        <h1 data-mtitle="Contact Us" className="text-center text-xl sm:text-2xl font-bold text-white">Contact Us</h1>
+        <div className="w-16 h-1 bg-[#87BA3A] mx-auto mt-1 sm:mt-2 rounded-full max-md:hidden"></div>
       </div>
       
       {/* Main Content */}
