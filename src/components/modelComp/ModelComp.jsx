@@ -39,7 +39,7 @@ function ModelComp({
       {/* 1. TOP - Title Section */}
       <div className="py-6">
         <div className="w-[60vw] mx-auto min-w-[320px] max-w-4xl grid place-items-center text-white">
-          <h1 className="text-center text-xl sm:text-2xl font-bold">
+          <h1 data-mtitle={title} className="text-center text-xl sm:text-2xl font-bold">
             {title}
           </h1>
         </div>

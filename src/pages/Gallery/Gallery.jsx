@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from "react";
-import { FiSearch, FiX, FiMapPin, FiHome, FiFilter, FiMenu, FiLayers, FiRefreshCw, FiArrowRight, FiCheckCircle, FiSliders } from "react-icons/fi";
+import { FiSearch, FiX, FiMapPin, FiHome, FiFilter, FiMenu, FiLayers, FiRefreshCw, FiArrowRight, FiCheckCircle, FiSliders, FiRotateCcw } from "react-icons/fi";
 import { IoMdArrowDropdown } from "react-icons/io";
 import {
   fetchProducts,
   fetchPropertyStatus,
   fetchPropertyType,
   fetchAreas,
+  fetchFilters,
+  fetchLegacyFilterLabels,
 } from "../../services/galleryService";
 import { useSearchParams } from "react-router-dom";
+import ViewToggle from "../../components/TryMaps/ViewToggle";
 
 export const Gallery = () => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -27,9 +30,32 @@ export const Gallery = () => {
   const [filteredTypeOptions, setFilteredTypeOptions] = useState([]);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [selectedBHKs, setSelectedBHKs] = useState([]);
-  const [voiceOverOnly, setVoiceOverOnly] = useState(false);
-  const [selectedViewModes, setSelectedViewModes] = useState([]);
+  const [selectedBHKs, setSelectedBHKs] = useState(
+    searchParams.get('unit') ? searchParams.get('unit').split(',') : []
+  );
+  const [voiceOverOnly, setVoiceOverOnly] = useState(searchParams.get('voice') === '1');
+  const [selectedViewModes, setSelectedViewModes] = useState(
+    searchParams.get('view') ? searchParams.get('view').split(',') : []
+  );
+  const [bhkOptions, setBhkOptions] = useState(["2 BHK", "3 BHK", "3.5 BHK", "4 BHK", "5 BHK", "Penthouse"]);
+  // Feature / custom filter groups travel in the URL as f.<Group Name>=a,b
+  const [selectedFilterTags, setSelectedFilterTags] = useState(() => {
+    const tags = {};
+    searchParams.forEach((val, key) => {
+      if (key.startsWith('f.') && key.length > 2 && val) tags[key.slice(2)] = val.split(',').filter(Boolean);
+    });
+    return tags;
+  });
+  const [dynamicFilterGroups, setDynamicFilterGroups] = useState([]);
+  const [unitTypeGroupName, setUnitTypeGroupName] = useState("Unit Type");
+
+  const [legacyLabels, setLegacyLabels] = useState({});
+  useEffect(() => {
+    fetchLegacyFilterLabels().then(setLegacyLabels);
+  }, []);
+  const typeLabel = legacyLabels.propertyType || "Type";
+  const statusLabel = legacyLabels.propertyStatus || "3D/Photo";
+  const areaLabel = legacyLabels.area || "Area";
 
   const [selectedPropertyStatuses, setSelectedPropertyStatuses] = useState(
     searchParams.get('status') ? searchParams.get('status').split(',') : []
@@ -43,6 +69,11 @@ export const Gallery = () => {
   const [searchQuery, setSearchQuery] = useState(
     searchParams.get('search') || ""
   );
+
+  // The Tour URL's own ?query/#hash (tour start options), kept on the website link
+  const tourQuery = (url) => {
+    try { const u = new URL(String(url || ""), window.location.origin); return u.search + u.hash; } catch { return ""; }
+  };
 
   // Helper to extract gallery-relative path from a full or relative tourURL
   // Returns everything after the first 'gallery/' segment.
@@ -73,13 +104,41 @@ export const Gallery = () => {
     const fetchAllData = async () => {
       try {
         // Fetch products with a higher limit (300 instead of default 10)
-        const [productsResponse, statusResponse, typeResponseData, areasResponse] = 
+        const [productsResponse, statusResponse, typeResponseData, areasResponse, filtersResponse] =
           await Promise.all([
             fetchProducts("Virtual Tour", 1, 400), // Set page to 1, limit to 300
             fetchPropertyStatus(),
             fetchPropertyType(),
-            fetchAreas()
+            fetchAreas(),
+            fetchFilters().catch((err) => {
+              console.error("Error fetching dynamic BHK options, using fallback:", err);
+              return null;
+            })
           ]);
+
+        if (filtersResponse && Array.isArray(filtersResponse.filters)) {
+          const featuresFilter = filtersResponse.filters.find(
+            (f) => f.name && f.name.trim().toLowerCase() === "unit type"
+          );
+          if (featuresFilter && Array.isArray(featuresFilter.options)) {
+            const reserved = ["day", "night", "voice over", "plot status"];
+            const dynamicBhkOptions = featuresFilter.options.filter(
+              (opt) => !reserved.includes(String(opt).trim().toLowerCase())
+            );
+            if (dynamicBhkOptions.length > 0) {
+              setBhkOptions(dynamicBhkOptions);
+            }
+            if (featuresFilter.name) {
+              setUnitTypeGroupName(featuresFilter.name);
+            }
+          }
+
+          const legacyExcluded = ["property type", "3d/photo", "area", "unit type"];
+          const otherGroups = filtersResponse.filters.filter(
+            (f) => f.name && !legacyExcluded.includes(f.name.trim().toLowerCase())
+          );
+          setDynamicFilterGroups(otherGroups);
+        }
           
         // Store the type response data in state
         setTypeResponse(typeResponseData);
@@ -105,7 +164,7 @@ export const Gallery = () => {
 
           const formattedData = virtualTourProducts.map((product) => {
             const galleryPath = getGalleryRelativePath(product.tourURL);
-            const tourWebUrl = galleryPath ? `/gallery/${galleryPath}` : product.tourURL;
+            const tourWebUrl = galleryPath ? `/gallery/${galleryPath}${tourQuery(product.tourURL)}` : product.tourURL;
             return {
               image: `${import.meta.env.VITE_BACKEND_URL}${product.thumbImage}`,
               title: product.tourName,
@@ -120,7 +179,8 @@ export const Gallery = () => {
                 : (product.bhkType ? [product.bhkType] : []),
               plotStatus: product.plotStatus || "",
               hasVoiceOver: !!product.hasVoiceOver,
-              viewMode: product.viewMode || "Day",
+              viewMode: product.viewMode || "",
+              filterTags: (product.filterTags && typeof product.filterTags === "object") ? product.filterTags : {},
             };
           });
           
@@ -167,7 +227,7 @@ export const Gallery = () => {
     if (data.length > 0) {
       filterData(searchQuery, selectedPropertyStatuses, selectedPropertyTypes, selectedAreas);
     }
-  }, [data, searchQuery, selectedPropertyStatuses, selectedPropertyTypes, selectedAreas, selectedBHKs, voiceOverOnly, selectedViewModes]);
+  }, [data, searchQuery, selectedPropertyStatuses, selectedPropertyTypes, selectedAreas, selectedBHKs, voiceOverOnly, selectedViewModes, selectedFilterTags]);
 
   const isMobile = windowWidth < 640;
 
@@ -212,6 +272,18 @@ export const Gallery = () => {
       );
     }
 
+    Object.keys(selectedFilterTags).forEach((groupName) => {
+      const selectedOpts = selectedFilterTags[groupName];
+      if (selectedOpts && selectedOpts.length > 0) {
+        filtered = filtered.filter(
+          (item) =>
+            item.filterTags &&
+            Array.isArray(item.filterTags[groupName]) &&
+            item.filterTags[groupName].some((v) => selectedOpts.includes(v))
+        );
+      }
+    });
+
     setFilteredData(filtered);
   };
 
@@ -229,6 +301,7 @@ export const Gallery = () => {
     setSelectedBHKs([]);
     setVoiceOverOnly(false);
     setSelectedViewModes([]);
+    setSelectedFilterTags({});
     setFilteredData([...data]);
   };
 
@@ -299,15 +372,24 @@ export const Gallery = () => {
   };
 
   useEffect(() => {
-    const params = new URLSearchParams();
-    
+    // keep unrelated parameters (utm_*, etc.); rewrite only the filter ones
+    const params = new URLSearchParams(window.location.search);
+    ['search', 'status', 'type', 'area', 'unit', 'view', 'voice'].forEach((k) => params.delete(k));
+    Array.from(params.keys()).forEach((k) => { if (k.startsWith('f.')) params.delete(k); });
+
     if (searchQuery) params.set('search', searchQuery);
     if (selectedPropertyStatuses.length > 0) params.set('status', selectedPropertyStatuses.join(','));
     if (selectedPropertyTypes.length > 0) params.set('type', selectedPropertyTypes.join(','));
     if (selectedAreas.length > 0) params.set('area', selectedAreas.join(','));
-    
+    if (selectedBHKs.length > 0) params.set('unit', selectedBHKs.join(','));
+    if (selectedViewModes.length > 0) params.set('view', selectedViewModes.join(','));
+    if (voiceOverOnly) params.set('voice', '1');
+    Object.entries(selectedFilterTags).forEach(([group, vals]) => {
+      if (Array.isArray(vals) && vals.length > 0) params.set('f.' + group, vals.join(','));
+    });
+
     setSearchParams(params, { replace: true });
-  }, [searchQuery, selectedPropertyStatuses, selectedPropertyTypes, selectedAreas, setSearchParams]);
+  }, [searchQuery, selectedPropertyStatuses, selectedPropertyTypes, selectedAreas, selectedBHKs, selectedViewModes, voiceOverOnly, selectedFilterTags, setSearchParams]);
 
   const renderSelectedFilters = () => {
     const allFilters = [
@@ -342,6 +424,7 @@ export const Gallery = () => {
         value: vm,
         icon: null
       })),
+      ...Object.entries(selectedFilterTags).flatMap(([group, vals]) => (vals || []).map((v) => ({ type: 'Tag', group, value: v, icon: null }))),
       ...(voiceOverOnly ? [{ type: 'VoiceOver', value: 'Voice Over', icon: null }] : [])
     ];
   
@@ -369,7 +452,7 @@ export const Gallery = () => {
             )}
             <span>{filter.value}</span>
             <button
-              onClick={() => removeFilter(filter.type, filter.value)}
+              onClick={() => filter.type === 'Tag' ? setSelectedFilterTags((prev) => ({ ...prev, [filter.group]: (prev[filter.group] || []).filter((x) => x !== filter.value) })) : removeFilter(filter.type, filter.value)}
               className="ml-2 hover:text-white"
             >
               <FiX size={14} />
@@ -396,14 +479,14 @@ export const Gallery = () => {
       } ${
         mobile 
           ? "px-2 py-1 text-xs flex-shrink-0" 
-          : "px-3 py-2 text-sm gap-2"
+          : "px-2.5 py-1.5 text-[13px] gap-1.5 whitespace-nowrap"
       }`}
       aria-label={label}
     >
-      <span className="text-base">{icon}</span>
+      <span className={`text-base ${mobile ? "" : "hidden min-[1800px]:inline"}`}>{icon}</span>
       {label}
       {!mobile && (
-        <IoMdArrowDropdown className={`transition-transform ${active ? 'rotate-180' : ''}`} />
+        <IoMdArrowDropdown className={`transition-transform ${active ? 'rotate-180' : ''} hidden min-[1600px]:block`} />
       )}
     </button>
   );
@@ -412,7 +495,7 @@ export const Gallery = () => {
     const galleryPath = getGalleryRelativePath(item.tourURL);
     // Use frontend URL for sharing - crawler middleware will handle social media bots
     const shareUrl = galleryPath 
-      ? `${window.location.origin}/gallery/${galleryPath}` 
+      ? `${window.location.origin}/gallery/${galleryPath}${tourQuery(item.tourURL)}` 
       : item.tourURL;
     
     const handleShare = async (e) => {
@@ -618,9 +701,15 @@ export const Gallery = () => {
   
     // Always use getOptions() to ensure filtering logic is applied consistently
     const displayOptions = getOptions();
+    const resetGroup = () => {
+      if (title === "Property Status") setSelectedPropertyStatuses([]);
+      else if (title === "Property Type") setSelectedPropertyTypes([]);
+      else if (title === "Area") setSelectedAreas([]);
+      else if (title === unitTypeGroupName) setSelectedBHKs([]);
+      else setSelectedFilterTags((prev) => ({ ...prev, [title]: [] }));
+    };
 
-    if (title === "Tag") {
-      const bhkOptions = ["2 BHK", "3 BHK", "3.5 BHK", "4 BHK", "5 BHK"];
+    if (title === unitTypeGroupName) {
       const toggleArrayValue = (setter, currentArray, value) => {
         setter(
           currentArray.includes(value)
@@ -634,7 +723,7 @@ export const Gallery = () => {
         <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
           <div className="bg-gray-900 rounded-xl max-w-md w-full border border-gray-700 shadow-2xl flex flex-col" style={{ maxHeight: '80vh' }}>
             <div className="bg-gray-900 p-4 border-b border-gray-800 flex justify-between items-center">
-              <h3 className="text-xl font-medium">Tag</h3>
+              <div className="flex items-center gap-3"><h3 className="text-xl font-medium">{title}</h3><button type="button" onClick={resetGroup} title="Reset" aria-label={`Reset ${title}`} className="flex items-center gap-1 text-xs text-gray-400 hover:text-[#86BA3A] border border-gray-700 hover:border-[#86BA3A] rounded-md px-2 py-0.5 transition-colors"><FiRotateCcw size={12} />Reset</button></div>
               <button onClick={onClose} className="text-gray-400 hover:text-white">
                 <FiX size={24} />
               </button>
@@ -650,27 +739,46 @@ export const Gallery = () => {
                   {selectedBHKs.includes(option) && <FiCheckCircle size={18} />}
                 </button>
               ))}
-              <button
-                onClick={() => toggleArrayValue(setSelectedViewModes, selectedViewModes, "Day")}
-                className={rowClass(selectedViewModes.includes("Day"))}
-              >
-                <span>Day</span>
-                {selectedViewModes.includes("Day") && <FiCheckCircle size={18} />}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const matchedDynamicGroup = dynamicFilterGroups.find((g) => g.name === title);
+    if (matchedDynamicGroup) {
+      const currentSelectedTags = selectedFilterTags[title] || [];
+      const toggleTag = (value) => {
+        setSelectedFilterTags((prev) => {
+          const cur = prev[title] || [];
+          const updated = cur.includes(value)
+            ? cur.filter((v) => v !== value)
+            : [...cur, value];
+          return { ...prev, [title]: updated };
+        });
+      };
+      const rowClass = (active) =>
+        `w-full text-left px-4 py-3 hover:bg-gray-800 rounded-lg transition-colors flex items-center justify-between ${active ? "text-[#86BA3A]" : ""}`;
+      return (
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-gray-900 rounded-xl max-w-md w-full border border-gray-700 shadow-2xl flex flex-col" style={{ maxHeight: '80vh' }}>
+            <div className="bg-gray-900 p-4 border-b border-gray-800 flex justify-between items-center">
+              <div className="flex items-center gap-3"><h3 className="text-xl font-medium">{title}</h3><button type="button" onClick={resetGroup} title="Reset" aria-label={`Reset ${title}`} className="flex items-center gap-1 text-xs text-gray-400 hover:text-[#86BA3A] border border-gray-700 hover:border-[#86BA3A] rounded-md px-2 py-0.5 transition-colors"><FiRotateCcw size={12} />Reset</button></div>
+              <button onClick={onClose} className="text-gray-400 hover:text-white">
+                <FiX size={24} />
               </button>
-              <button
-                onClick={() => toggleArrayValue(setSelectedViewModes, selectedViewModes, "Night")}
-                className={rowClass(selectedViewModes.includes("Night"))}
-              >
-                <span>Night</span>
-                {selectedViewModes.includes("Night") && <FiCheckCircle size={18} />}
-              </button>
-              <button
-                onClick={() => setVoiceOverOnly((v) => !v)}
-                className={rowClass(voiceOverOnly)}
-              >
-                <span>Voice Over</span>
-                {voiceOverOnly && <FiCheckCircle size={18} />}
-              </button>
+            </div>
+            <div className="overflow-y-auto p-4" style={{ maxHeight: '60vh' }}>
+              {(matchedDynamicGroup.options || []).map((option) => (
+                <button
+                  key={option}
+                  onClick={() => toggleTag(option)}
+                  className={rowClass(currentSelectedTags.includes(option))}
+                >
+                  <span>{option}</span>
+                  {currentSelectedTags.includes(option) && <FiCheckCircle size={18} />}
+                </button>
+              ))}
             </div>
           </div>
         </div>
@@ -682,7 +790,7 @@ export const Gallery = () => {
       <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
         <div className="bg-gray-900 rounded-xl max-w-md w-full border border-gray-700 shadow-2xl flex flex-col" style={{ maxHeight: '80vh' }}>
           <div className="bg-gray-900 p-4 border-b border-gray-800 flex justify-between items-center">
-            <h3 className="text-xl font-medium">{title}</h3>
+            <div className="flex items-center gap-3"><h3 className="text-xl font-medium">{title}</h3><button type="button" onClick={resetGroup} title="Reset" aria-label={`Reset ${title}`} className="flex items-center gap-1 text-xs text-gray-400 hover:text-[#86BA3A] border border-gray-700 hover:border-[#86BA3A] rounded-md px-2 py-0.5 transition-colors"><FiRotateCcw size={12} />Reset</button></div>
             <button onClick={onClose} className="text-gray-400 hover:text-white">
               <FiX size={24} />
             </button>
@@ -746,12 +854,13 @@ export const Gallery = () => {
   };
 
   return (
-    <div className="w-full h-screen bg-black text-white py-4 px-4 sm:px-8 lg:px-[5vw] xl:px-[10vw] flex flex-col">
+    <div className="w-full h-full bg-black text-white pt-4 px-4 sm:px-8 lg:px-[5vw] xl:px-[10vw] flex flex-col" data-gallery-fill="1">
       {/* Search and Filter Controls */}
       <div className="mb-4">
         {isMobile ? (
           <div className="mb-4">
             <div className="flex flex-col gap-2">
+              <ViewToggle active="grid" full />
               {isSearchOpen ? (
                 <div className="relative w-full">
                   <input
@@ -781,32 +890,42 @@ export const Gallery = () => {
                   <div className="flex overflow-x-auto gap-2 scrollbar-hide">
                     <FilterButton 
                       icon={<FiLayers size={18} />}
-                      label="Type"
+                      label={typeLabel}
                       onClick={() => handleDropdownClick("Property Type")}
                       active={selectedPropertyTypes.length > 0}
                       mobile
                     />
                     <FilterButton 
                       icon={<FiHome size={18} />}
-                      label="Status"
+                      label={statusLabel}
                       onClick={() => handleDropdownClick("Property Status")}
                       active={selectedPropertyStatuses.length > 0}
                       mobile
                     />
                     <FilterButton 
                       icon={<FiMapPin size={18} />}
-                      label="Area"
+                      label={areaLabel}
                       onClick={() => handleDropdownClick("Area")}
                       active={selectedAreas.length > 0}
                       mobile
                     />
                                         <FilterButton
-                      icon={<FiSliders size={18} />}
-                      label="Tag"
-                      onClick={() => handleDropdownClick("Tag")}
-                      active={selectedBHKs.length > 0 || voiceOverOnly || selectedViewModes.length > 0}
+                      icon={<FiFilter size={18} />}
+                      label={unitTypeGroupName}
+                      onClick={() => handleDropdownClick(unitTypeGroupName)}
+                      active={selectedBHKs.length > 0}
                       mobile
                     />
+                    {dynamicFilterGroups.map((group) => (
+                      <FilterButton
+                        key={group._id || group.name}
+                        icon={<FiFilter size={18} />}
+                        label={group.name}
+                        onClick={() => handleDropdownClick(group.name)}
+                        active={(selectedFilterTags[group.name] || []).length > 0}
+                        mobile
+                      />
+                    ))}
                     <button
                       onClick={handleReset}
                       className={`p-2 rounded-full border flex-shrink-0 ${
@@ -826,8 +945,8 @@ export const Gallery = () => {
           </div>
         ) : (
           <div className="mb-4">
-            <div className="flex flex-col sm:flex-row gap-3 items-center justify-between mb-4">
-              <div className="relative w-full sm:w-96">
+            <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-4 items-center sm:items-start mb-4">
+              <div className="relative w-full sm:max-w-96">
                 <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                 <input
                   type="text"
@@ -845,31 +964,41 @@ export const Gallery = () => {
                   </button>
                 )}
               </div>
-              <div className="flex gap-2">
+              <div className="hidden sm:block" data-vt-centre="1"><ViewToggle active="grid" /></div>
+              <div className="flex flex-nowrap justify-end gap-1.5 justify-self-end">
                 <FilterButton 
                   icon={<FiLayers size={16} />}
-                  label="Type"
+                  label={typeLabel}
                   onClick={() => handleDropdownClick("Property Type")}
                   active={selectedPropertyTypes.length > 0}
                 />
                 <FilterButton 
                   icon={<FiHome size={16} />}
-                  label="Status"
+                  label={statusLabel}
                   onClick={() => handleDropdownClick("Property Status")}
                   active={selectedPropertyStatuses.length > 0}
                 />
                 <FilterButton 
                   icon={<FiMapPin size={16} />}
-                  label="Area"
+                  label={areaLabel}
                   onClick={() => handleDropdownClick("Area")}
                   active={selectedAreas.length > 0}
                 />
-                                <FilterButton
-                  icon={<FiSliders size={16} />}
-                  label="Tag"
-                  onClick={() => handleDropdownClick("Tag")}
-                  active={selectedBHKs.length > 0 || voiceOverOnly || selectedViewModes.length > 0}
+                <FilterButton
+                  icon={<FiFilter size={16} />}
+                  label={unitTypeGroupName}
+                  onClick={() => handleDropdownClick(unitTypeGroupName)}
+                  active={selectedBHKs.length > 0}
                 />
+                {dynamicFilterGroups.map((group) => (
+                  <FilterButton
+                    key={group._id || group.name}
+                    icon={<FiFilter size={16} />}
+                    label={group.name}
+                    onClick={() => handleDropdownClick(group.name)}
+                    active={(selectedFilterTags[group.name] || []).length > 0}
+                  />
+                ))}
               </div>
             </div>
           </div>
@@ -880,9 +1009,9 @@ export const Gallery = () => {
       </div>
 
       {/* Gallery Content with Scrollable Container */}
-      <div className="flex-1 overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-hidden">
         {filteredData.length > 0 ? (
-          <div className="h-full overflow-y-auto pb-8" style={{ maxHeight: 'calc(100vh - 200px)' }}>
+          <div className="h-full overflow-y-auto pb-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {filteredData.map((item, index) => (
                 <GalleryCard key={index} item={item} />

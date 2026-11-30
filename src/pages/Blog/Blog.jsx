@@ -83,7 +83,7 @@ export const Blog = () => {
           <p className="text-[#80bb0f] text-xs font-medium tracking-widest uppercase mb-3">
             Insights & Updates
           </p>
-          <h1 className="text-3xl md:text-5xl text-white font-light tracking-wide mb-4">
+          <h1 data-mtitle="Our Blog" className="text-3xl md:text-5xl text-white font-light tracking-wide mb-4">
             Our Blog
           </h1>
           <p className="text-[#9B9B9B] text-sm md:text-base font-light max-w-lg mx-auto leading-relaxed">

@@ -4,6 +4,8 @@ import { useOutletContext } from "react-router-dom";
 import About from "../../assets/360eye_logo.png"
 import CoFounders from '../../components/CoFounder/Cofounder';
 import Clients from '../../components/Clients/Clients';
+import Partners, { usePartnersExist } from '../../components/Partners/Partners';
+import ProfileVideoEmbed from '../../components/ProfileVideo/ProfileVideoEmbed';
 // removed unused Footer import
 import './AboutUs.css';
 export const AboutUs = () => {
@@ -13,7 +15,8 @@ export const AboutUs = () => {
     const sectionRefs = useRef([]);
     
     // Sections configuration
-    const sections = [0, 1, 2]; // Three sections
+    const hasPartners = usePartnersExist();
+    const sections = hasPartners ? [0, 1, 2, 3] : [0, 1, 2]; // Our Partners only when there are partners
     
     // Handle scroll events
     const handleScroll = () => {
@@ -141,29 +144,29 @@ export const AboutUs = () => {
           <div className="absolute inset-0 bg-black opacity-85"></div>
 
           {/* Content Wrapper */}
-          <div className="relative z-10 w-full h-full flex flex-col justify-center items-center text-center p-4 md:p-8 overflow-auto">
+          <div className="relative z-10 w-full h-full max-md:h-auto max-md:py-8 flex flex-col justify-center items-center text-center p-4 md:p-8 md:overflow-auto about-readable [text-shadow:0_1px_4px_rgba(0,0,0,0.95)]">
             {/* Text Section */}
-            <div className="w-[90vw] md:w-[80vw] lg:w-[60vw] max-h-[85vh] overflow-auto flex flex-col items-center gap-4 mx-auto">
-              <h1 className="text-lg md:text-xl lg:text-2xl text-white font-montserrat font-light py-4">
+            <div className="w-[90vw] md:w-[80vw] lg:w-[60vw] md:max-h-[85vh] md:overflow-auto flex flex-col items-center gap-4 mx-auto" data-full-on-phone>
+              <h1 data-mtitle="About 360 EYE" className="text-lg md:text-xl lg:text-2xl text-white font-montserrat font-light py-4">
                 About 360 EYE
               </h1>
-              <p className="text-sm md:text-base lg:text-lg text-[#9B9B9B] font-light leading-relaxed">
+              <p className="text-sm md:text-base lg:text-lg text-gray-100 font-normal leading-relaxed">
                 Established in 2016, We are a Surat-based Multimedia Production company.
               </p>
-              <p className="text-sm md:text-base lg:text-lg text-[#9B9B9B] font-light leading-relaxed">
+              <p className="text-sm md:text-base lg:text-lg text-gray-100 font-normal leading-relaxed">
                 360EYE provides a revolutionary Showcase360 tool that is changing the way Real Estate, Hospitality, Manufacturing, and Retail Industries market their properties and offerings.
               </p>
-              <p className="text-sm md:text-base lg:text-lg text-[#9B9B9B] font-light leading-relaxed">
+              <p className="text-sm md:text-base lg:text-lg text-gray-100 font-normal leading-relaxed">
                 Our team of professionals leverages the latest technology to combine 360° Virtual Tours, Video Production, cutting-edge Architectural Photography, Stunning Product Photography, and awe-inspiring 3D Architectural Visualization to create a complete branding and marketing solution for your Space or Product.
               </p>
-              <p className="text-sm md:text-base lg:text-lg text-[#9B9B9B] font-light leading-relaxed italic">
+              <p className="text-sm md:text-base lg:text-lg text-gray-100 font-normal leading-relaxed italic">
                 "Experience the magic of Space & Product brought to life with 360 EYE!"
               </p>
 
               {/* Vision Section */}
               <div className="mt-4">
                 <h2 className="text-lg md:text-xl lg:text-2xl text-white font-semibold">Our Vision:</h2>
-                <p className="text-sm md:text-base lg:text-lg text-[#9B9B9B] font-light leading-relaxed">
+                <p className="text-sm md:text-base lg:text-lg text-gray-100 font-normal leading-relaxed">
                   Our vision is to be at the forefront of innovation in the 360° Virtual Tour industry, providing businesses with the tools they need to showcase their properties and products in a way that truly captures their essence.
                 </p>
               </div>
@@ -171,10 +174,13 @@ export const AboutUs = () => {
               {/* Goals Section */}
               <div className="mt-4">
                 <h2 className="text-lg md:text-xl lg:text-2xl text-white font-semibold">Our Goals:</h2>
-                <p className="text-sm md:text-base lg:text-lg text-[#9B9B9B] font-light leading-relaxed">
+                <p className="text-sm md:text-base lg:text-lg text-gray-100 font-normal leading-relaxed">
                   Our goal is to simplify the marketing process for real estate and retail industries, providing them with a comprehensive solution that includes 30+ features designed to help them stand out from the competition and achieve their marketing goals.
                 </p>
               </div>
+
+              {/* Know Us More */}
+              <ProfileVideoEmbed />
             </div>
           </div>
         </section>
@@ -192,8 +198,18 @@ export const AboutUs = () => {
           ref={(ref) => setSectionRef(ref, 2)}
           className="snap-start flex h-[calc(100svh-9.2svh)]"
         >
-          <Clients css="w-full h-full" />
+          <Clients css="w-full h-full" hideAboutLink hidePartners />
         </section>
+
+        {/* Fourth Section - Our Partners (only when there are partners) */}
+        {hasPartners && (
+        <section
+          ref={(ref) => setSectionRef(ref, 3)}
+          className="snap-start flex h-[calc(100svh-9.2svh)]"
+        >
+          <Partners full />
+        </section>
+        )}
 
       </div>
     </div>

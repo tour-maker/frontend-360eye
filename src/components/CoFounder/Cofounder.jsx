@@ -46,7 +46,7 @@ const CoFounders = () => {
     <div className="bg-black text-white px-4 w-full h-full flex flex-col items-center justify-center">
       <div className="py-3 sm:py-4">
         <div className="w-[80vw] sm:w-[60vw] mx-auto min-w-[280px] max-w-4xl grid place-items-center text-white">
-          <h1 className="text-center text-xl sm:text-2xl font-bold">
+          <h1 data-mtitle="Co-Founders" className="text-center text-xl sm:text-2xl font-bold">
             Co-Founders
           </h1>
         </div>

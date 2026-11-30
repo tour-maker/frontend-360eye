@@ -26,7 +26,7 @@ export const CommercialFlimsCarousel = ({ title, button }) => {
     <div className="w-full bg-black">
       {/* Header */}
       <div className="w-full  text-white py-10 px-4 sm:px-8 lg:px-[5vw] xl:px-[10vw]">
-        <h1 className="text-center text-[clamp(20px,1.5vw,1.5vw)] text-white font-montserrat font-extralight">
+        <h1 data-mtitle={title} className="text-center text-[clamp(20px,1.5vw,1.5vw)] text-white font-montserrat font-extralight">
           {title}
         </h1>
       </div>

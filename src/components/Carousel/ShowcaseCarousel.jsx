@@ -101,7 +101,7 @@ const ShowcaseCarousel = () => {
     <div className="bg-black w-full h-full text-white flex flex-col">
       <div className="container mx-auto pt-[3vh] sm:pt-[5vh] md:pt-[6vh] px-3 sm:px-6">
         <div className="w-[90vw] md:w-[60vw] mx-auto mb-4 min-w-[320px] flex flex-col items-center justify-center gap-3">
-          <h1 className="text-center text-[clamp(20px,1.5vw,1.5vw)] min-h-[35px] text-white text-center font-montserrat font-extralight tracking-normal">Showcase360 (How?)</h1>
+          <h1 data-mtitle="Showcase360 (How?)" className="text-center text-[clamp(20px,1.5vw,1.5vw)] min-h-[35px] text-white text-center font-montserrat font-extralight tracking-normal">Showcase360 (How?)</h1>
           <p className="text-[1rem] m-auto text-[#868686] font-light font-montserrat text-center max-w-[90%]">Experience our interactive 360° tour features</p>
           <p className="text-[1rem] m-auto text-[#868686] font-light font-montserrat text-center max-w-[90%]">
             It is not just a Virtual Tour platform; it's a marketing powerhouse that provides a range of innovative features.

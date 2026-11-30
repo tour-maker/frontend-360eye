@@ -3,7 +3,7 @@ import { fetchClientLogos, removeDuplicateLogos, getLogoImageUrl } from './clien
 import './clients.css';
 import Partners from '../Partners/Partners';
 
-const Clients = ({ css }) => {
+const Clients = ({ css, hideAboutLink = false, hidePartners = false }) => {
   const [sliders, setSliders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -123,7 +123,7 @@ const Clients = ({ css }) => {
     <div className="w-full h-[calc(100svh-9.2svh)] bg-black overflow-y-auto pt-8">
     {/* Header */}
     <div className="w-full text-white py-2 px-2 sm:px-8 lg:px-[5vw] xl:px-[10vw]">
-      <h1 className="text-center text-xl sm:text-2xl font-bold text-white">
+      <h1 data-mtitle="Our Clients" className="text-center text-xl sm:text-2xl font-bold text-white">
         Our Clients
       </h1>
     </div>
@@ -142,12 +142,15 @@ const Clients = ({ css }) => {
       </div>
 
         </div>
-        <Partners />
+        {/* Partners section */}
+        {!hidePartners && <Partners />}
+        {!hideAboutLink && (
         <div className="w-full flex justify-center items-center pb-4">
           <a href="/aboutus" className="text-center inline-flex items-center justify-center h-10 px-6 bg-black rounded-lg text-gray-200 hover:text-white transition-colors duration-200 shadow-md">
             <span className="text-[#87BA3A] mr-1 text-center">Read more</span> About Us
           </a>
         </div>
+        )}
     </div>
   );
 };
