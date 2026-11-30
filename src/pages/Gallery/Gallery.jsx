@@ -11,6 +11,7 @@ import {
 } from "../../services/galleryService";
 import { useSearchParams } from "react-router-dom";
 import ViewToggle from "../../components/TryMaps/ViewToggle";
+import TourPasswordChip from "../../components/TourPassword/TourPasswordChip";
 
 export const Gallery = () => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -170,6 +171,7 @@ export const Gallery = () => {
               title: product.tourName,
               tourURL: product.tourURL,
               tourWebUrl,
+              id: product._id,
               propertyStatus: statusesMap[product.propertyStatus] || '',
               propertyType: typesMap[product.propertyType] || '',
               propertyTypePhoto: propertyTypesMap[product.propertyType] || '',
@@ -537,6 +539,7 @@ export const Gallery = () => {
             loading="lazy"
           />
         </div>
+        <TourPasswordChip id={item.id} className="absolute left-2 top-2 z-10 !bg-black/75 backdrop-blur-sm shadow-lg" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-between">
           <div className="flex-1 flex justify-end p-2">
             <button

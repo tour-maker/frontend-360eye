@@ -213,7 +213,7 @@ const loadDeck = () => {
 // the classic Google Maps heat map colours: green -> lime -> yellow -> orange -> red (Google's default gradient)
 // Google Maps' own heat map look: its default green -> yellow -> red gradient, 60-70% opacity, a fixed blur
 // radius in screen pixels, and the scale re-fitted to what is on screen at every zoom (busiest spot = red)
-const HEAT_COLORS = [[102, 255, 0], [147, 255, 0], [193, 255, 0], [238, 255, 0], [244, 227, 0], [249, 198, 0], [255, 170, 0], [255, 113, 0], [255, 57, 0], [255, 0, 0]];
+const HEAT_COLORS = [[255,224,130],[255,202,95],[254,178,76],[253,141,60],[247,104,40],[236,72,32],[215,48,31],[179,0,0]]; // warm: soft yellow > orange > deep red
 // The heat is tied to the ground, not the screen: each tour spreads ~50 km (at least 60 px), so zooming in enlarges the same
 // hot areas instead of drawing a new blob around every pin. Past city level (zoom 10+) the pins say it all,
 // so the heat fades out there.
@@ -600,7 +600,7 @@ export default function TourMap() {
               className={`${t === "Show all" ? "grid" : "hidden sm:grid"} h-10 w-10 place-items-center rounded-xl border border-white/15 bg-black/80 text-white backdrop-blur hover:border-white`}>{ic}</button>
           ))}
           <button type="button" onClick={() => setHeat((v) => !v)} title={heat ? "Turn heat map off" : "Turn heat map on"} aria-pressed={heat}
-            className={`h-10 rounded-xl border px-2 text-[11px] font-semibold leading-tight backdrop-blur hover:border-white ${heat ? "border-[#86BA3A] bg-[#86BA3A] text-black" : "border-white/15 bg-black/80 text-white"}`}>Heat<br />{heat ? "ON" : "OFF"}</button>
+            className={`h-10 rounded-xl border px-2 text-[11px] font-semibold leading-tight backdrop-blur hover:border-white ${heat ? "border-[#fd8d3c] bg-[#fd8d3c] text-black" : "border-white/15 bg-black/80 text-white"}`}>Heat<br />{heat ? "ON" : "OFF"}</button>
           <button type="button" onClick={() => setSat((v) => !v)} title={sat ? "Map view" : "Satellite view"}
             className="h-10 rounded-xl border border-white/15 bg-black/80 px-2 text-[11px] font-semibold text-white backdrop-blur hover:border-white">{sat ? "Map" : "Satellite"}</button>
         </div>

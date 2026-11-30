@@ -448,12 +448,12 @@ function Header({ css }) {
                         </motion.div>
                       </motion.li>
 
-                      {/* team login (Google sign-in) */}
+                      {/* login (Google sign-in), plain */}
                       <motion.li variants={{ hidden: { opacity: 0, x: -20 }, visible: { opacity: 1, x: 0 } }}>
                         <Link to="/board" onClick={closeAll}
-                          className={`flex items-center py-1 text-lg font-light tracking-wide ${location.pathname.startsWith("/board") ? "text-[#87BA3A]" : "text-white hover:text-[#87BA3A]"}`}>
-                          <FaUserLock size={16} className={location.pathname.startsWith("/board") ? "text-[#87BA3A]" : "text-white"} />
-                          <span className="ml-2">Team Login</span>
+                          className={`flex items-center py-1 text-lg font-light tracking-wide text-white hover:opacity-80`}>
+                          <FaUserLock size={16} className="text-white" />
+                          <span className="ml-2">Login</span>
                         </Link>
                       </motion.li>
 
@@ -682,9 +682,9 @@ function Header({ css }) {
               CONTACT US
             </NavLink>
 
-            {/* team login (Google sign-in) */}
+            {/* login (Google sign-in), plain */}
             <NavLink to="/board" onClick={closeAll}
-              className={({isActive}) => `ml-1 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs tracking-wide transition-colors ${isActive ? "border-[#87BA3A] text-[#87BA3A]" : "border-white/30 text-white hover:border-[#87BA3A] hover:text-[#87BA3A]"}`}>
+              className={({isActive}) => `ml-1 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs tracking-wide transition-colors ${isActive ? "border-white bg-white text-black" : "border-white/40 text-white hover:border-white hover:bg-white/10"}`}>
               <FaUserLock size={11} /> LOGIN
             </NavLink>
 
